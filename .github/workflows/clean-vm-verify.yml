@@ -29,7 +29,7 @@ jobs:
           - os: ubuntu-latest
             label: Linux (Ubuntu) 全新虚拟机
             python: "3.12"
-          - os: macos-latest
+          - os: macos-15
             label: macOS 全新虚拟机
             python: "3.12"
 
