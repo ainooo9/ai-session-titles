@@ -1,0 +1,37 @@
+{
+  "timezone_offset_hours": 8,
+  "separator": "｜",
+  "categories": [
+    "开发",
+    "运维",
+    "产品设计",
+    "文案视频",
+    "电商运营",
+    "工具插件",
+    "AI工具",
+    "知识库",
+    "学习求职",
+    "日常"
+  ],
+  "category_hints": {
+    "开发": "代码、接口、前后端、修 Bug、测试",
+    "运维": "服务器、部署、域名、网络与代理排查",
+    "产品设计": "需求、原型、UI/审美、交互改版",
+    "文案视频": "写作、剪辑、动效、字幕配音、生图",
+    "电商运营": "独立站、店铺、选品、数据、客服",
+    "工具插件": "浏览器插件、效率脚本、自动化小工具",
+    "AI工具": "模型配置、Skill、MCP、各类智能体与 Orca",
+    "知识库": "笔记整理、归档、备份、同步规则",
+    "学习求职": "简历、面试、论文、课程学习",
+    "日常": "生活、理财、账号安全、杂项"
+  },
+  "max_review_round": 10,
+  "keep_abbreviations": ["VPS", "Bot", "API", "MCP", "AI", "UI", "Git", "Docker"],
+  "enable_orca_sync": true,
+  "orca_cli": "",
+  "orca_db_path": "",
+  "codex_homes": [],
+  "core_projects": [],
+  "audit_worktree_roots": [],
+  "log_file": ""
+}

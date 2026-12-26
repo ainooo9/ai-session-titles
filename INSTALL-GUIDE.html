@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>安装指南 · AI 会话自动日期分类命名 &amp; Orca 同步</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #fff; --ink: #111827; --muted: #64748b;
+    --line: #e2e8f0; --blue: #1d4ed8; --green: #059669; --amber: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.55;
+  }
+  code, pre { font-family: ui-monospace, Consolas, Menlo, monospace; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 14px 48px; }
+
+  .hero {
+    background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff;
+    border-radius: 16px; padding: 20px 22px; margin-bottom: 16px;
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hero h1 { margin: 0; font-size: 20px; }
+  .hero .sub { margin: 0 0 10px; font-size: 13px; color: #cbd5e1; }
+  .prompt {
+    margin: 0; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; font-family: inherit; font-size: 13.5px; color: #f8fafc;
+  }
+
+  .box {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+  }
+  .box h2 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .num {
+    width: 22px; height: 22px; border-radius: 999px; background: var(--blue); color: #fff;
+    font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 22px;
+  }
+  .note { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); }
+  .note.ok { color: #065f46; background: #ecfdf5; padding: 6px 10px; border-radius: 8px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px;
+    font-size: 12.5px; font-weight: 700; text-decoration: none; border: none; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.07); }
+  .btn-sky { background: #38bdf8; color: #0f172a; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-ghost { background: #eff6ff; color: var(--blue); }
+
+  .sw-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .ch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 760px) { .sw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ch-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 460px) { .sw-grid { grid-template-columns: 1fr; } }
+
+  .mini {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fcfdff;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .mini b { font-size: 14px; }
+  .mini span.tag { font-size: 11px; color: var(--muted); }
+  .mini ol, .mini ul { margin: 2px 0 4px; padding-left: 18px; font-size: 13px; color: #334155; }
+  .mini li { margin-bottom: 2px; }
+  .mini .foot { margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: #f8fafc; font-weight: 700; color: #334155; }
+
+  .gen { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-top: 8px; }
+  .gen-row { display: grid; grid-template-columns: 1.1fr 1.6fr 0.7fr auto auto; gap: 8px; align-items: center; }
+  @media (max-width: 780px) { .gen-row { grid-template-columns: 1fr; } }
+  .gen select, .gen input {
+    width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff;
+  }
+  pre.out {
+    margin: 8px 0 0; background: #0f172a; color: #e2e8f0; padding: 10px 12px;
+    border-radius: 8px; font-size: 12px; overflow-x: auto; line-height: 1.5; max-height: 220px;
+  }
+
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 14px; }
+  footer a { color: var(--blue); text-decoration: none; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .18s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-top">
+      <h1>复制下面 3 句话，发给你的 AI 助手全自动装好</h1>
+      <button class="btn btn-sky" type="button" onclick="copyById('mainPrompt', '已复制提示词，直接发给你的 AI')">一键复制提示词</button>
+    </div>
+    <p class="sub">零第三方依赖 · 无需 API Key · Windows / macOS / Linux 通用 · 效果示例：<code>2026-12-26 开发｜登录接口排查</code></p>
+    <pre class="prompt" id="mainPrompt">请帮我安装并配置这个「AI 会话自动日期分类命名 &amp; Orca 同步」工具（如果已有旧版，请直接升级对齐）：
+https://github.com/ainooo9/ai-session-titles
+
+动手前先完整阅读仓库里的 AI-INSTALL.md，第一步先运行 doctor.py 帮我体检电脑环境和已装智能体并告诉我结果，等我确认分类后再全自动完成配置与验收。全程不用我手动敲命令。</pre>
+  </header>
+
+  <section class="box">
+    <h2><span class="num">1</span>必备软件（已装跳过，免 API Key / 免付费）</h2>
+    <p class="note ok">✅ 本工具 100% 本地运行，仅调用 Python 标准库，不申请任何收费 API，也不传任何聊天记录到外网。</p>
+    <div class="sw-grid">
+      <div class="mini">
+        <b>Python 3.10+</b>
+        <span class="tag">唯一必需 · 安装时勾 Add to PATH</span>
+        <div class="foot"><a class="btn btn-blue" href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer">官网下载 ↗</a></div>
+      </div>
+      <div class="mini">
+        <b>Claude Code</b>
+        <span class="tag">可选 · 已装即可自动接入</span>
+        <div class="foot"><a class="btn btn-ghost" href="https://docs.anthropic.com/en/docs/claude-code" target="_blank" rel="noopener noreferrer">官方说明 ↗</a></div>
+      </div>
+      <div class="mini">
+        <b>OpenAI Codex CLI</b>
+        <span class="tag">可选 · 已装即可自动接入</span>
+        <div class="foot"><a class="btn btn-ghost" href="https://github.com/openai/codex" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
+      </div>
+      <div class="mini">
+        <b>Antigravity / Orca</b>
+        <span class="tag">可选 · 自动滚日与标签同步</span>
+        <div class="foot"><a class="btn btn-ghost" href="https://github.com/features" target="_blank" rel="noopener noreferrer">了解更多 ↗</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="box">
+    <h2><span class="num">2</span>自定义你的分类（可选 · 跳过则直接用默认 10 分类）</h2>
+    <p class="note">选一套行业模板或自己改词（用逗号分隔），复制发给 AI 或直接下载保存为本目录的 <code>config.json</code>。</p>
+    <div class="gen">
+      <div class="gen-row">
+        <select id="preset" onchange="applyPreset()">
+          <option value="general">通用全能（默认推荐）</option>
+          <option value="dev">程序员 / 全栈开发</option>
+          <option value="ecom">跨境电商 / 独立站</option>
+          <option value="media">自媒体 / 视频内容</option>
+        </select>
+        <input id="catsInput" type="text" oninput="renderCfg()" placeholder="用中文或英文逗号分隔分类" />
+        <input id="tzInput" type="number" value="8" min="-12" max="14" step="1" oninput="renderCfg()" title="时区偏移（北京时间填 8）" />
+        <button class="btn btn-green" type="button" onclick="copyById('cfgOut', '已复制 config.json，直接发给 AI 写入')">复制配置</button>
+        <button class="btn btn-blue" type="button" onclick="downloadCfg()">下载 config.json</button>
+      </div>
+      <pre class="out" id="cfgOut"></pre>
+    </div>
+  </section>
+
+  <section class="box">
+    <h2><span class="num">3</span>支持自动接入的 5 大 AI 智能体</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>智能体</th><th>自动配置内容</th><th>是否保护原有规则</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Antigravity</strong></td><td>写入 <code>GEMINI.md</code> 标记块 + <code>hooks.json</code> 跨天自动滚日钩子</td><td>先自动备份，仅更新独立标记块</td></tr>
+          <tr><td><strong>Claude Code</strong></td><td>写入 <code>CLAUDE.md</code> + <code>dated-session-title</code> 技能 + <code>SessionStart/Stop</code> 同步钩子</td><td>先自动备份，保留所有已有钩子</td></tr>
+          <tr><td><strong>Codex</strong></td><td>写入 <code>AGENTS.md</code> 标记块 + 自动支持 <code>--from-codex</code> 读取标题同步 Orca</td><td>先自动备份，仅更新独立标记块</td></tr>
+          <tr><td><strong>Hermes</strong></td><td>写入 <code>SOUL.md</code> + 安装跨平台 <code>date-topic-title</code> 插件（保护手动改名）</td><td>先自动备份，仅更新独立标记块</td></tr>
+          <tr><td><strong>Grok</strong></td><td>写入 <code>AGENTS.md</code> 标记块 + 支持 <code>orca_title.py</code> 标签同步</td><td>先自动备份，仅更新独立标记块</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="box">
+    <h2><span class="num">4</span>安装验收 &amp; 常用命令</h2>
+    <div class="ch-grid">
+      <div class="mini">
+        <b>3 步确认装好</b>
+        <ol>
+          <li>AI 跑完单元测试全部 <code>OK</code>（0 失败）</li>
+          <li>运行体检 <code>doctor.py</code> 显示目标智能体「已接入规则」</li>
+          <li>开一个新对话发具体任务 → 自动起名 <code>YYYY-MM-DD 分类｜主题</code></li>
+        </ol>
+      </div>
+      <div class="mini">
+        <b>常用维护命令（也可让 AI 代跑）</b>
+        <ul>
+          <li>环境体检：<code>python doctor.py</code></li>
+          <li>Orca 只读巡检：<code>python orca_audit.py</code></li>
+          <li>改完分类刷新：<code>python install.py --install --agents auto --yes</code></li>
+          <li>一键无损卸载：<code>python install.py --uninstall --agents all --yes</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <a href="https://github.com/ainooo9/ai-session-titles" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a> ·
+    <a href="README.md">README.md</a> ·
+    <a href="AI-INSTALL.md">AI-INSTALL.md</a> ·
+    <a href="config.example.json">config.example.json</a>
+  </footer>
+</div>
+
+<div class="toast" id="toast">已复制</div>
+
+<script>
+var PRESETS = {
+  general: ["开发", "运维", "产品设计", "文案视频", "电商运营", "工具插件", "AI工具", "知识库", "学习求职", "日常"],
+  dev: ["后端", "前端", "运维", "数据库", "架构设计", "测试修Bug", "AI工具", "工具脚本", "学习文档", "日常"],
+  ecom: ["选品", "生图设计", "独立站", "投放运营", "客服数据", "工具插件", "AI工具", "VPS运维", "知识库", "日常"],
+  media: ["选题脚本", "视频制作", "生图封面", "平台复盘", "自动化工具", "AI工具", "建站托管", "知识库", "学习成长", "日常"]
+};
+
+function toast(msg) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__t);
+  window.__t = setTimeout(function () { el.classList.remove("show"); }, 2000);
+}
+
+function copyById(id, msg) {
+  var text = (document.getElementById(id).textContent || "");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback);
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast(msg); } catch (e) { alert("请手动复制"); }
+    document.body.removeChild(ta);
+  }
+}
+
+function buildConfigObject() {
+  var raw = document.getElementById("catsInput").value || "";
+  var cats = raw.split(/[,，、\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!cats.length) cats = PRESETS.general.slice();
+  var tz = parseInt(document.getElementById("tzInput").value, 10);
+  if (isNaN(tz)) tz = 8;
+  return {
+    timezone_offset_hours: tz,
+    separator: "｜",
+    categories: cats,
+    max_review_round: 10,
+    keep_abbreviations: ["VPS", "Bot", "API", "MCP", "AI", "UI", "Git", "Docker"],
+    enable_orca_sync: true,
+    orca_cli: "",
+    orca_db_path: "",
+    codex_homes: [],
+    core_projects: [],
+    audit_worktree_roots: [],
+    log_file: ""
+  };
+}
+
+function renderCfg() {
+  document.getElementById("cfgOut").textContent = JSON.stringify(buildConfigObject(), null, 2);
+}
+
+function applyPreset() {
+  var k = document.getElementById("preset").value;
+  var arr = PRESETS[k] || PRESETS.general;
+  document.getElementById("catsInput").value = arr.join("，");
+  renderCfg();
+}
+
+function downloadCfg() {
+  var blob = new Blob([JSON.stringify(buildConfigObject(), null, 2) + "\n"], { type: "application/json;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "config.json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  toast("已下载 config.json，请放到工具根目录");
+}
+
+applyPreset();
+</script>
+</body>
+</html>

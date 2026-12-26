@@ -1,0 +1,77 @@
+name: Clean Cloud VM Verify
+
+on:
+  push:
+    branches: [main, ci-verify]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-vm:
+    name: ${{ matrix.label }} (Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows 全新虚拟机
+            python: "3.12"
+          - os: ubuntu-latest
+            label: Linux (Ubuntu) 全新虚拟机
+            python: "3.12"
+          - os: macos-latest
+            label: macOS 全新虚拟机
+            python: "3.12"
+
+    steps:
+      - name: 检出纯净代码
+        uses: actions/checkout@v4
+
+      - name: 安装纯净 Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: 运行安装前环境体检（只读）
+        run: python doctor.py --json
+
+      - name: 全量单元测试与空白家目录安装/卸载验收
+        run: python -m unittest discover -s tests -v
+
+      - name: 端到端命令行安装/重装幂等/卸载实测（隔离临时家目录）
+        run: |
+          python -c "
+          import subprocess, sys, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as d:
+              h = Path(d)
+              for sub in ('.gemini/config', '.claude', '.codex', '.hermes', '.grok'):
+                  (h / sub).mkdir(parents=True, exist_ok=True)
+              for args in (
+                  ['install.py', '--check', '--home', str(h), '--json'],
+                  ['install.py', '--install', '--agents', 'auto', '--home', str(h), '--yes', '--json'],
+                  ['install.py', '--install', '--agents', 'auto', '--home', str(h), '--yes', '--json'],
+                  ['install.py', '--uninstall', '--agents', 'all', '--home', str(h), '--yes', '--json'],
+              ):
+                  r = subprocess.run([sys.executable, *args], check=True, capture_output=True, text=True)
+                  assert '\"ok\": true' in r.stdout.lower(), r.stdout
+          print('CLI E2E install/idempotent/uninstall PASS')
+          "
+
+      - name: 检查单文件离线 INSTALL-GUIDE.html（无外链 CDN）
+        run: |
+          python -c "
+          from pathlib import Path
+          import re, sys
+          html = Path('INSTALL-GUIDE.html').read_text(encoding='utf-8')
+          if re.search(r'<script[^>]+src=[\"\x27]https?://', html, re.I) or re.search(r'<link[^>]+href=[\"\x27]https?://', html, re.I):
+              print('ERROR: INSTALL-GUIDE.html contains external CDN asset')
+              sys.exit(1)
+          print('INSTALL-GUIDE.html offline check PASS')
+          "

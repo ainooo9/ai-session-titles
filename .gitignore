@@ -1,0 +1,15 @@
+# Local personal configuration & runtime files (NEVER commit or share)
+.env
+.env.*
+!.env.example
+config.json
+title-sync.log
+verification-hermes.json
+backups/
+__pycache__/
+*.pyc
+*.pyo
+*.bak-session-titles-*
+.runs/
+Orca项目与会话管理指南-人看版.html
+test_hermes_title.py
