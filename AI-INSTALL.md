@@ -1,6 +1,8 @@
 # AI 全自动安装与配置手册（AI-INSTALL.md）
 
 > **致接收本任务的 AI 助手**：请你全程自主完成本工具的体检、配置、安装与验收，**不要把命令抛给用户自己敲**。只有在需要用户确认分类偏好、安装缺失的 Python 或确认改动范围时停下来沟通。
+>
+> **存放位置硬要求**：如果尚未下载本仓库，**必须克隆到永久固定目录**（如 `~/ai-session-titles`），**严禁安装在 `/tmp`、系统临时目录或会被清理的缓存目录**——因为各智能体的钩子与插件会直接引用本目录中的 Python 脚本。
 
 ---
 
@@ -29,6 +31,13 @@ python3 doctor.py
 
 - 若根目录尚无 `config.json`，先复制 `config.example.json` 为 `config.json`（`install.py` 也会自动处理且永不覆盖已有 `config.json`）。
 - 若用户想改时区（默认 `8` 即北京时间 `UTC+8`）、改分类名称、或登记自己的 Orca 巡检项目目录，直接编辑本地 `config.json` 即可（已在 `.gitignore` 中屏蔽，安全隔离）。
+- 可选巡检字段示例（均留空即可正常使用）：
+  ```json
+  "core_projects": [
+    { "label": "我的主项目", "path": "~/projects/my-app" }
+  ],
+  "audit_worktree_roots": []
+  ```
 
 ---
 
@@ -69,11 +78,11 @@ python3 doctor.py
    python -m unittest discover -s tests -v
    ```
    - 预期：全部 `OK`，`0` 失败、`0` 报错。
-2. **复跑环境体检确认规则已接入**：
+2. **复跑环境体检确认规则与钩子均已完整接入**：
    ```bash
    python doctor.py --json
    ```
-   - 预期：`ok: true`，目标智能体的 `rule_installed` 均为 `true`。
+   - 预期：`ok: true`，所有已安装目标智能体的 `rule_installed`、`hook_installed` 与 `fully_installed` 均为 `true`（不可只看 `rule_installed`）。
 3. **若电脑装有 Orca，跑一次只读巡检确认无报错**：
    ```bash
    python orca_audit.py

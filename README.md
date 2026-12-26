@@ -24,7 +24,7 @@
 ## 快速开始（2 种方式）
 
 ### 方式 1：交给你的 AI 助手全自动搞定（最推荐）
-下载仓库并双击打开 [`INSTALL-GUIDE.html`](./INSTALL-GUIDE.html)，点「一键复制提示词」发给你的 AI，或者直接把仓库地址 `https://github.com/ainooo9/ai-session-titles` 发给你的 AI 让它先读 `AI-INSTALL.md` 体检后再安装。
+下载仓库并双击打开 [`INSTALL-GUIDE.html`](./INSTALL-GUIDE.html)，点「一键复制提示词」发给你的 AI，或者直接把仓库地址 [https://github.com/ainooo9/ai-session-titles](https://github.com/ainooo9/ai-session-titles) 发给你的 AI 让它先读 `AI-INSTALL.md` 体检后再安装。
 
 ### 方式 2：命令行手动安装
 ```bash

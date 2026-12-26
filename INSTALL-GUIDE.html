@@ -112,7 +112,7 @@ https://github.com/ainooo9/ai-session-titles
     <p class="note ok">✅ 本工具 100% 本地运行，仅调用 Python 标准库，不申请任何收费 API，也不传任何聊天记录到外网。</p>
     <div class="sw-grid">
       <div class="mini">
-        <b>Python 3.10+</b>
+        <b>Python 3.9+</b>
         <span class="tag">唯一必需 · 安装时勾 Add to PATH</span>
         <div class="foot"><a class="btn btn-blue" href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer">官网下载 ↗</a></div>
       </div>
@@ -127,9 +127,9 @@ https://github.com/ainooo9/ai-session-titles
         <div class="foot"><a class="btn btn-ghost" href="https://github.com/openai/codex" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
       </div>
       <div class="mini">
-        <b>Antigravity / Orca</b>
-        <span class="tag">可选 · 自动滚日与标签同步</span>
-        <div class="foot"><a class="btn btn-ghost" href="https://github.com/features" target="_blank" rel="noopener noreferrer">了解更多 ↗</a></div>
+        <b>Antigravity / Orca / Hermes / Grok</b>
+        <span class="tag">可选 · 已装自动识别，免额外配置</span>
+        <div class="foot"><a class="btn btn-ghost" href="AI-INSTALL.md" target="_blank" rel="noopener noreferrer">支持清单</a></div>
       </div>
     </div>
   </section>
@@ -207,10 +207,66 @@ https://github.com/ainooo9/ai-session-titles
 
 <script>
 var PRESETS = {
-  general: ["开发", "运维", "产品设计", "文案视频", "电商运营", "工具插件", "AI工具", "知识库", "学习求职", "日常"],
-  dev: ["后端", "前端", "运维", "数据库", "架构设计", "测试修Bug", "AI工具", "工具脚本", "学习文档", "日常"],
-  ecom: ["选品", "生图设计", "独立站", "投放运营", "客服数据", "工具插件", "AI工具", "VPS运维", "知识库", "日常"],
-  media: ["选题脚本", "视频制作", "生图封面", "平台复盘", "自动化工具", "AI工具", "建站托管", "知识库", "学习成长", "日常"]
+  general: {
+    cats: ["开发", "运维", "产品设计", "文案视频", "电商运营", "工具插件", "AI工具", "知识库", "学习求职", "日常"],
+    hints: {
+      "开发": "代码、接口、前后端、修 Bug、测试",
+      "运维": "服务器、部署、域名、网络与代理排查",
+      "产品设计": "需求、原型、UI/审美、交互改版",
+      "文案视频": "写作、剪辑、动效、字幕配音、生图",
+      "电商运营": "独立站、店铺、选品、数据、客服",
+      "工具插件": "浏览器插件、效率脚本、自动化小工具",
+      "AI工具": "模型配置、Skill、MCP、各类智能体与 Orca",
+      "知识库": "笔记整理、归档、备份、同步规则",
+      "学习求职": "简历、面试、论文、课程学习",
+      "日常": "生活、理财、账号安全、杂项"
+    }
+  },
+  dev: {
+    cats: ["后端", "前端", "运维", "数据库", "架构设计", "测试修Bug", "AI工具", "工具脚本", "学习文档", "日常"],
+    hints: {
+      "后端": "接口、微服务、队列、权限与性能",
+      "前端": "页面、组件、样式、构建与交互",
+      "运维": "服务器、Docker、CI/CD、域名与监控",
+      "数据库": "表结构、SQL 调优、迁移与备份",
+      "架构设计": "技术方案、评审、重构与选型",
+      "测试修Bug": "复现排查、单测、回归验收",
+      "AI工具": "模型配置、Skill、MCP 与智能体",
+      "工具脚本": "CLI、自动化脚本与效率插件",
+      "学习文档": "技术笔记、调研、文档沉淀",
+      "日常": "杂项与生活记录"
+    }
+  },
+  ecom: {
+    cats: ["选品", "生图设计", "独立站", "投放运营", "客服数据", "工具插件", "AI工具", "VPS运维", "知识库", "日常"],
+    hints: {
+      "选品": "竞品调研、利润核算、关键词分析",
+      "生图设计": "商品主图、详情页、视觉与 3D 展示",
+      "独立站": "建站、主题、支付与域名配置",
+      "投放运营": "广告素材、社媒内容、促销与转化",
+      "客服数据": "售后话术、知识库、报表与复盘",
+      "工具插件": "采集脚本、浏览器插件与自动化",
+      "AI工具": "模型、工作流、Skill 与多智能体",
+      "VPS运维": "服务器、代理线路与网络排查",
+      "知识库": "经验归档、SOP 与跨机同步",
+      "日常": "杂项与生活事务"
+    }
+  },
+  media: {
+    cats: ["选题脚本", "视频制作", "生图封面", "平台复盘", "自动化工具", "AI工具", "建站托管", "知识库", "学习成长", "日常"],
+    hints: {
+      "选题脚本": "热点挖掘、大纲、口播稿与标题",
+      "视频制作": "录屏、剪辑、动效、配音与字幕",
+      "生图封面": "封面设计、分镜图与统一视觉风格",
+      "平台复盘": "播放数据、评论反馈与涨粉优化",
+      "自动化工具": "批量渲染、同步脚本与效率插件",
+      "AI工具": "模型、提示词、Skill 与智能体配置",
+      "建站托管": "作品页、下载站与对象存储",
+      "知识库": "素材索引、归档与备份",
+      "学习成长": "课程、阅读与个人提升",
+      "日常": "杂项与生活记录"
+    }
+  }
 };
 
 function toast(msg) {
@@ -236,15 +292,22 @@ function copyById(id, msg) {
 }
 
 function buildConfigObject() {
+  var k = document.getElementById("preset").value;
+  var p = PRESETS[k] || PRESETS.general;
   var raw = document.getElementById("catsInput").value || "";
   var cats = raw.split(/[,，、\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-  if (!cats.length) cats = PRESETS.general.slice();
+  if (!cats.length) cats = p.cats.slice();
+  var hints = {};
+  cats.forEach(function (c) {
+    if (p.hints && p.hints[c]) hints[c] = p.hints[c];
+  });
   var tz = parseInt(document.getElementById("tzInput").value, 10);
   if (isNaN(tz)) tz = 8;
   return {
     timezone_offset_hours: tz,
     separator: "｜",
     categories: cats,
+    category_hints: hints,
     max_review_round: 10,
     keep_abbreviations: ["VPS", "Bot", "API", "MCP", "AI", "UI", "Git", "Docker"],
     enable_orca_sync: true,
@@ -263,8 +326,8 @@ function renderCfg() {
 
 function applyPreset() {
   var k = document.getElementById("preset").value;
-  var arr = PRESETS[k] || PRESETS.general;
-  document.getElementById("catsInput").value = arr.join("，");
+  var p = PRESETS[k] || PRESETS.general;
+  document.getElementById("catsInput").value = p.cats.join("，");
   renderCfg();
 }
 

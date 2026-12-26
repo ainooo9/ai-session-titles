@@ -239,6 +239,14 @@ class SessionTitlesSuiteTest(unittest.TestCase):
         self.assertIsNone(policy.before_turn("s1", "继续", [{"role": "user", "content": "继续"}], is_first_turn=False, platform="cli"))
 
     def test_07_orca_audit_reads_mock_db_cleanly(self):
+        from datetime import timedelta
+
+        cfg = title_config.load_config(ROOT / "config.example.json")
+        tz = title_config.get_timezone(cfg)
+        today_dt = datetime.now(tz).date()
+        today_s = today_dt.isoformat()
+        stale_s = (today_dt - timedelta(days=5)).isoformat()
+
         db = self.tmp_path / "profile-state.db"
         con = sqlite3.connect(str(db))
         con.execute("CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY, payload TEXT)")
@@ -247,8 +255,8 @@ class SessionTitlesSuiteTest(unittest.TestCase):
         con.execute("INSERT INTO profile_state_documents VALUES ('repos', '[]')")
         con.execute("INSERT INTO profile_state_documents VALUES ('folderWorkspaces', '[]')")
         tabs = [
-            {"customTitle": "2026-12-26 开发｜合规标签"},
-            {"customTitle": "2026-12-20 运维｜旧日期标签"},
+            {"customTitle": f"{today_s} 开发｜合规标签"},
+            {"customTitle": f"{stale_s} 运维｜旧日期标签"},
             {"title": "Untitled Chat"},
         ]
         con.execute(
@@ -258,7 +266,6 @@ class SessionTitlesSuiteTest(unittest.TestCase):
         con.commit()
         con.close()
 
-        cfg = title_config.load_config(ROOT / "config.example.json")
         rep = orca_audit.build_report(cfg=cfg, db_override=db)
         self.assertFalse(rep["tab_auto_generate_title"])
         self.assertEqual(rep["total_open_tabs"], 3)
@@ -270,8 +277,11 @@ class SessionTitlesSuiteTest(unittest.TestCase):
         fake_home = self.tmp_path / "clean_home"
         for sub in (".gemini/config", ".claude", ".codex", ".hermes", ".grok"):
             (fake_home / sub).mkdir(parents=True, exist_ok=True)
-        # Pre-populate a user rule to verify installer NEVER destroys user's existing rules
-        (fake_home / ".claude" / "CLAUDE.md").write_text("# My Existing Rule\nKeep me intact.\n", encoding="utf-8")
+        # Pre-populate a user rule + a legacy date-topic-title block to verify migration leaves zero duplicates
+        (fake_home / ".claude" / "CLAUDE.md").write_text(
+            "# My Existing Rule\nKeep me intact.\n\n<!-- date-topic-title:start -->\nold block\n<!-- date-topic-title:end -->\n",
+            encoding="utf-8",
+        )
 
         doc = doctor.run_doctor(home=fake_home, config_path=str(ROOT / "config.example.json"))
         self.assertTrue(doc["ok"])
@@ -282,10 +292,26 @@ class SessionTitlesSuiteTest(unittest.TestCase):
         claude_md = (fake_home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn("My Existing Rule", claude_md)
         self.assertEqual(claude_md.count(title_config.START_MARKER), 1)
+        self.assertNotIn("<!-- date-topic-title:start -->", claude_md)
+        self.assertIn("--from-codex", (fake_home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertNotIn("ConversationService", (fake_home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertTrue((fake_home / ".gemini" / "config" / "hooks.json").is_file())
         self.assertTrue((fake_home / ".claude" / "settings.json").is_file())
         self.assertTrue((fake_home / ".claude" / "skills" / "dated-session-title" / "SKILL.md").is_file())
         self.assertTrue((fake_home / ".hermes" / "plugins" / "date-topic-title" / "__init__.py").is_file())
+
+        # Post-install doctor MUST report fully_installed=True for every agent
+        doc_after = doctor.run_doctor(home=fake_home, config_path=str(ROOT / "config.example.json"))
+        for ag in ("antigravity", "claude", "codex", "hermes", "grok"):
+            self.assertTrue(doc_after["agents"][ag]["fully_installed"], f"{ag} not fully installed")
+
+        # Malformed hooks.json must fail safely WITHOUT wiping the file
+        bad_hooks = fake_home / ".gemini" / "config" / "hooks.json"
+        bad_hooks.write_text("{broken json", encoding="utf-8")
+        bad_res = install.run_install(home=fake_home, agents_arg="antigravity", config_path=str(ROOT / "config.example.json"))
+        self.assertFalse(bad_res["ok"])
+        self.assertEqual(bad_hooks.read_text(encoding="utf-8"), "{broken json")
+        bad_hooks.write_text("{}", encoding="utf-8")
 
         # Re-run install: must remain idempotent (still exactly 1 marker block)
         res2 = install.run_install(home=fake_home, agents_arg="auto", config_path=str(ROOT / "config.example.json"))

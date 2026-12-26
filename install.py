@@ -29,6 +29,39 @@ import doctor  # noqa: E402
 import title_config  # noqa: E402
 
 ALL_AGENTS = ("antigravity", "claude", "codex", "hermes", "grok")
+LEGACY_MARKERS = (
+    (title_config.START_MARKER, title_config.END_MARKER),
+    ("<!-- date-topic-title:start -->", "<!-- date-topic-title:end -->"),
+)
+
+
+def _strip_all_marked_blocks(txt: str) -> tuple[str, bool]:
+    changed = False
+    cur = txt
+    for start, end in LEGACY_MARKERS:
+        while start in cur and end in cur:
+            i = cur.index(start)
+            j = cur.index(end, i) + len(end)
+            pre = cur[:i].rstrip()
+            post = cur[j:].lstrip()
+            cur = (pre + ("\n\n" + post if post else "")) if pre else post
+            changed = True
+    return cur, changed
+
+
+def _load_json_strict(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    raw = path.read_text(encoding="utf-8-sig")
+    if not raw.strip():
+        return {}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"配置文件不是合法 JSON，已中止写入以防覆盖原配置：{path} ({exc})") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"配置文件顶层不是 JSON 对象，已中止写入：{path}")
+    return data
 
 
 def _backup_file(path: Path, stamp: str) -> Path | None:
@@ -45,27 +78,25 @@ def upsert_rule_block(path: Path, block: str, stamp: str, dry_run: bool = False)
     if path.is_file():
         raw = path.read_bytes()
         eol = "\r\n" if b"\r\n" in raw else "\n"
-        txt = raw.decode("utf-8")
+        txt = raw.decode("utf-8-sig")
     else:
         eol = "\r\n" if sys.platform.startswith("win") else "\n"
         txt = ""
 
     norm_block = block.replace("\r\n", "\n").replace("\n", eol)
-    if start in txt and end in txt:
+    if start in txt and end in txt and "<!-- date-topic-title:start -->" not in txt:
         pre = txt[: txt.index(start)]
         post = txt[txt.index(end) + len(end) :]
         new_txt = pre + norm_block + post
         action = "updated"
     else:
-        if not txt.strip():
+        cleaned, had_legacy = _strip_all_marked_blocks(txt)
+        cleaned = cleaned.replace("\r\n", "\n").replace("\n", eol)
+        if not cleaned.strip():
             new_txt = norm_block + eol
-        elif txt.endswith(eol * 2):
-            new_txt = txt + norm_block + eol
-        elif txt.endswith(eol):
-            new_txt = txt + eol + norm_block + eol
         else:
-            new_txt = txt + eol * 2 + norm_block + eol
-        action = "created" if not path.is_file() else "appended"
+            new_txt = cleaned.rstrip("\r\n") + eol * 2 + norm_block + eol
+        action = "migrated" if had_legacy else ("created" if not path.is_file() else "appended")
 
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -77,14 +108,11 @@ def upsert_rule_block(path: Path, block: str, stamp: str, dry_run: bool = False)
 def remove_rule_block(path: Path, stamp: str, dry_run: bool = False) -> str:
     if not path.is_file():
         return "absent"
-    start = title_config.START_MARKER
-    end = title_config.END_MARKER
-    txt = path.read_text(encoding="utf-8")
-    if start not in txt or end not in txt:
+    txt = path.read_text(encoding="utf-8-sig")
+    cleaned, changed = _strip_all_marked_blocks(txt)
+    if not changed:
         return "not_present"
-    pre = txt[: txt.index(start)].rstrip()
-    post = txt[txt.index(end) + len(end) :].lstrip()
-    new_txt = (pre + ("\n\n" + post if post else "") + "\n") if pre else (post + "\n" if post else "")
+    new_txt = (cleaned.rstrip("\r\n") + "\n") if cleaned.strip() else ""
     if not dry_run:
         _backup_file(path, stamp)
         path.write_text(new_txt, encoding="utf-8")
@@ -98,14 +126,7 @@ def _quote_cmd(exe: str, script: Path) -> str:
 
 
 def wire_antigravity_hook(hooks_file: Path, stamp: str, dry_run: bool = False) -> str:
-    data = {}
-    if hooks_file.is_file():
-        try:
-            data = json.loads(hooks_file.read_text(encoding="utf-8"))
-        except Exception:
-            data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = _load_json_strict(hooks_file)
     script = title_config.PACKAGE_DIR / "agy_date_topic_title.py"
     data["date-topic-title"] = {
         "PreInvocation": [
@@ -126,11 +147,8 @@ def wire_antigravity_hook(hooks_file: Path, stamp: str, dry_run: bool = False) -
 def unwire_antigravity_hook(hooks_file: Path, stamp: str, dry_run: bool = False) -> str:
     if not hooks_file.is_file():
         return "absent"
-    try:
-        data = json.loads(hooks_file.read_text(encoding="utf-8"))
-    except Exception:
-        return "invalid_json"
-    if not isinstance(data, dict) or "date-topic-title" not in data:
+    data = _load_json_strict(hooks_file)
+    if "date-topic-title" not in data:
         return "not_present"
     del data["date-topic-title"]
     if not dry_run:
@@ -140,14 +158,7 @@ def unwire_antigravity_hook(hooks_file: Path, stamp: str, dry_run: bool = False)
 
 
 def wire_claude_hooks(settings_file: Path, skill_file: Path, cfg: dict, stamp: str, dry_run: bool = False) -> dict:
-    data = {}
-    if settings_file.is_file():
-        try:
-            data = json.loads(settings_file.read_text(encoding="utf-8"))
-        except Exception:
-            data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = _load_json_strict(settings_file)
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         hooks = {}
@@ -184,11 +195,8 @@ def wire_claude_hooks(settings_file: Path, skill_file: Path, cfg: dict, stamp: s
 def unwire_claude_hooks(settings_file: Path, skill_file: Path, stamp: str, dry_run: bool = False) -> dict:
     res = {"settings": "not_present", "skill": "absent"}
     if settings_file.is_file():
-        try:
-            data = json.loads(settings_file.read_text(encoding="utf-8"))
-        except Exception:
-            data = None
-        if isinstance(data, dict) and isinstance(data.get("hooks"), dict):
+        data = _load_json_strict(settings_file)
+        if isinstance(data.get("hooks"), dict):
             changed = False
             for ev in ("SessionStart", "Stop"):
                 arr = data["hooks"].get(ev)
@@ -279,8 +287,6 @@ def run_install(
     if not doc["ok"]:
         return {"ok": False, "error": "环境体检未通过", "doctor": doc}
 
-    cfg_status = "explicit_config" if config_path else ensure_local_config(dry_run=dry_run)
-    cfg = title_config.load_config(config_path)
     targets = parse_agents_arg(agents_arg, doc["detected_agents"])
     if not targets:
         return {
@@ -289,25 +295,35 @@ def run_install(
             "doctor": doc,
         }
 
+    cfg_status = "explicit_config" if config_path else ensure_local_config(dry_run=dry_run)
+    cfg = title_config.load_config(config_path)
+    if cfg.get("_config_error"):
+        return {"ok": False, "error": cfg["_config_error"], "doctor": doc}
+
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     py_cmd = "python3" if not sys.platform.startswith("win") else "python"
-    block = title_config.render_rule_block(cfg, install_dir=title_config.PACKAGE_DIR, python_cmd=py_cmd)
     results: dict[str, dict] = {}
 
-    for agent in targets:
-        info = doc["agents"][agent]
-        rule_path = Path(info["rule_file"])
-        res: dict = {"rule_file": str(rule_path)}
-        res["rule_action"] = upsert_rule_block(rule_path, block, stamp, dry_run=dry_run)
-        if agent == "antigravity":
-            res["hooks_action"] = wire_antigravity_hook(Path(info["hooks_file"]), stamp, dry_run=dry_run)
-        elif agent == "claude":
-            res["claude_hooks"] = wire_claude_hooks(
-                Path(info["settings_file"]), Path(info["skill_file"]), cfg, stamp, dry_run=dry_run
+    try:
+        for agent in targets:
+            info = doc["agents"][agent]
+            rule_path = Path(info["rule_file"])
+            block = title_config.render_rule_block(
+                cfg, install_dir=title_config.PACKAGE_DIR, python_cmd=py_cmd, agent=agent
             )
-        elif agent == "hermes":
-            res["hermes_plugin"] = wire_hermes_plugin(Path(info["plugin_dir"]), stamp, dry_run=dry_run)
-        results[agent] = res
+            res: dict = {"rule_file": str(rule_path)}
+            res["rule_action"] = upsert_rule_block(rule_path, block, stamp, dry_run=dry_run)
+            if agent == "antigravity":
+                res["hooks_action"] = wire_antigravity_hook(Path(info["hooks_file"]), stamp, dry_run=dry_run)
+            elif agent == "claude":
+                res["claude_hooks"] = wire_claude_hooks(
+                    Path(info["settings_file"]), Path(info["skill_file"]), cfg, stamp, dry_run=dry_run
+                )
+            elif agent == "hermes":
+                res["hermes_plugin"] = wire_hermes_plugin(Path(info["plugin_dir"]), stamp, dry_run=dry_run)
+            results[agent] = res
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "details": results}
 
     return {
         "ok": True,
@@ -368,6 +384,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             doctor.print_human(res)
         return 0 if res["ok"] else 1
+
+    if not args.dry_run and not args.yes:
+        if sys.stdin.isatty():
+            verb = "安装" if args.install else "卸载"
+            ans = input(f"确认执行{verb}（改动前会自动备份原文件）？[y/N] ").strip().lower()
+            if ans not in ("y", "yes"):
+                print("已取消。")
+                return 0
+        else:
+            print("[提示] 非交互环境下修改文件请显式传入 --yes（或使用 --dry-run 预演）。")
+            return 2
 
     if args.install:
         res = run_install(home=home, agents_arg=args.agents, config_path=args.config, dry_run=args.dry_run)

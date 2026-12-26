@@ -62,12 +62,12 @@ def detect_agents(home: Path, cfg: dict, *, explicit_home: bool = False) -> dict
     codex_dir = _pick_existing_dir(codex_cands, home / ".codex")
 
     hermes_cands: list[Path] = []
+    if not explicit_home and os.environ.get("HERMES_HOME"):
+        hermes_cands.append(Path(os.environ["HERMES_HOME"]).expanduser())
     for h in homes:
         hd = h / ".hermes"
         if (hd / "SOUL.md").is_file():
             hermes_cands.append(hd)
-    if not explicit_home and os.environ.get("HERMES_HOME"):
-        hermes_cands.append(Path(os.environ["HERMES_HOME"]).expanduser())
     for h in homes:
         hermes_cands.append(h / ".hermes")
     hermes_dir = _pick_existing_dir(hermes_cands, home / ".hermes")
@@ -79,13 +79,24 @@ def detect_agents(home: Path, cfg: dict, *, explicit_home: bool = False) -> dict
         grok_cands.append(h / ".grok")
     grok_dir = _pick_existing_dir(grok_cands, home / ".grok")
 
+    agy_rule_ok = _has_marker(agy_dir / "GEMINI.md")
+    agy_hook_ok = _check_antigravity_hook(agy_dir / "hooks.json")
+    claude_rule_ok = _has_marker(claude_dir / "CLAUDE.md")
+    claude_hook_ok = _check_claude_hooks(claude_dir / "settings.json", claude_dir / "skills" / "dated-session-title" / "SKILL.md")
+    codex_rule_ok = _has_marker(codex_dir / "AGENTS.md")
+    hermes_rule_ok = _has_marker(hermes_dir / "SOUL.md")
+    hermes_hook_ok = _check_hermes_plugin(hermes_dir / "plugins" / "date-topic-title")
+    grok_rule_ok = _has_marker(grok_dir / "AGENTS.md")
+
     agents = {
         "antigravity": {
             "detected": agy_dir.is_dir(),
             "config_dir": str(agy_dir),
             "rule_file": str(agy_dir / "GEMINI.md"),
             "hooks_file": str(agy_dir / "hooks.json"),
-            "rule_installed": _has_marker(agy_dir / "GEMINI.md"),
+            "rule_installed": agy_rule_ok,
+            "hook_installed": agy_hook_ok,
+            "fully_installed": agy_rule_ok and agy_hook_ok,
         },
         "claude": {
             "detected": claude_dir.is_dir(),
@@ -93,29 +104,73 @@ def detect_agents(home: Path, cfg: dict, *, explicit_home: bool = False) -> dict
             "rule_file": str(claude_dir / "CLAUDE.md"),
             "settings_file": str(claude_dir / "settings.json"),
             "skill_file": str(claude_dir / "skills" / "dated-session-title" / "SKILL.md"),
-            "rule_installed": _has_marker(claude_dir / "CLAUDE.md"),
+            "rule_installed": claude_rule_ok,
+            "hook_installed": claude_hook_ok,
+            "fully_installed": claude_rule_ok and claude_hook_ok,
         },
         "codex": {
             "detected": codex_dir.is_dir(),
             "config_dir": str(codex_dir),
             "rule_file": str(codex_dir / "AGENTS.md"),
-            "rule_installed": _has_marker(codex_dir / "AGENTS.md"),
+            "rule_installed": codex_rule_ok,
+            "hook_installed": True,
+            "fully_installed": codex_rule_ok,
         },
         "hermes": {
             "detected": hermes_dir.is_dir(),
             "config_dir": str(hermes_dir),
             "rule_file": str(hermes_dir / "SOUL.md"),
             "plugin_dir": str(hermes_dir / "plugins" / "date-topic-title"),
-            "rule_installed": _has_marker(hermes_dir / "SOUL.md"),
+            "rule_installed": hermes_rule_ok,
+            "hook_installed": hermes_hook_ok,
+            "fully_installed": hermes_rule_ok and hermes_hook_ok,
         },
         "grok": {
             "detected": grok_dir.is_dir(),
             "config_dir": str(grok_dir),
             "rule_file": str(grok_dir / "AGENTS.md"),
-            "rule_installed": _has_marker(grok_dir / "AGENTS.md"),
+            "rule_installed": grok_rule_ok,
+            "hook_installed": True,
+            "fully_installed": grok_rule_ok,
         },
     }
     return agents
+
+
+def _check_antigravity_hook(hooks_file: Path) -> bool:
+    if not hooks_file.is_file():
+        return False
+    try:
+        data = json.loads(hooks_file.read_text(encoding="utf-8-sig"))
+        pre = (data.get("date-topic-title") or {}).get("PreInvocation") or []
+        raw = json.dumps(pre, ensure_ascii=False)
+        return "agy_date_topic_title.py" in raw or "date-topic-title.py" in raw
+    except Exception:
+        return False
+
+
+def _check_claude_hooks(settings_file: Path, skill_file: Path) -> bool:
+    if not settings_file.is_file() or not skill_file.is_file():
+        return False
+    try:
+        data = json.loads(settings_file.read_text(encoding="utf-8-sig"))
+        hooks = data.get("hooks") or {}
+        has_start = "claude_title_sync.py" in json.dumps(hooks.get("SessionStart") or [], ensure_ascii=False)
+        has_stop = "claude_title_sync.py" in json.dumps(hooks.get("Stop") or [], ensure_ascii=False)
+        return has_start and has_stop
+    except Exception:
+        return False
+
+
+def _check_hermes_plugin(plugin_dir: Path) -> bool:
+    init_py = plugin_dir / "__init__.py"
+    yaml_f = plugin_dir / "plugin.yaml"
+    if not init_py.is_file() or not yaml_f.is_file():
+        return False
+    try:
+        return "register_policy" in init_py.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
 
 
 def _has_marker(path: Path) -> bool:
@@ -167,6 +222,8 @@ def run_doctor(home: Path | None = None, config_path: str | None = None) -> dict
     warnings: list[str] = []
     if not py_ok:
         blockers.append(f"Python 版本过低（当前 {py_ver.major}.{py_ver.minor}，需要 >= 3.9）")
+    if cfg.get("_config_error"):
+        blockers.append(str(cfg["_config_error"]))
     if not detected_names:
         warnings.append("未在默认用户目录下自动检测到已安装的 AI 智能体配置目录（可用 --agents 指定要初始化的目标，或先安装任一 AI 客户端）。")
     if not local_cfg.is_file():
@@ -209,7 +266,12 @@ def print_human(res: dict) -> None:
     print("\n检测到的 AI 智能体：")
     for name, info in res["agents"].items():
         det = "已检测到" if info["detected"] else "未检测到"
-        inst = "已接入规则" if info["rule_installed"] else "未接入"
+        if info["fully_installed"]:
+            inst = "已完整接入"
+        elif info["rule_installed"] or info["hook_installed"]:
+            inst = "仅部分接入"
+        else:
+            inst = "未接入"
         print(f"  - {name:12s}: {det:5s} | {inst:5s} | {info['config_dir']}")
     orca = res["orca"]
     print(f"\nOrca 集成状态（可选）：CLI={'已找到' if orca['cli'] else '未找到'} | DB={'已找到' if orca['db'] else '未找到'}")

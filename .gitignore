@@ -11,5 +11,3 @@ __pycache__/
 *.pyo
 *.bak-session-titles-*
 .runs/
-Orca项目与会话管理指南-人看版.html
-test_hermes_title.py

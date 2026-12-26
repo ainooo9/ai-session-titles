@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   clean-vm:
     name: ${{ matrix.label }} (Python ${{ matrix.python }})
@@ -39,39 +43,56 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: 运行安装前环境体检（只读）
+        shell: bash
         run: python doctor.py --json
 
       - name: 全量单元测试与空白家目录安装/卸载验收
+        shell: bash
         run: python -m unittest discover -s tests -v
 
       - name: 端到端命令行安装/重装幂等/卸载实测（隔离临时家目录）
+        shell: bash
         run: |
-          python -c "
-          import subprocess, sys, tempfile
+          python - <<'PY'
+          import json, subprocess, sys, tempfile
           from pathlib import Path
+
           with tempfile.TemporaryDirectory() as d:
               h = Path(d)
-              for sub in ('.gemini/config', '.claude', '.codex', '.hermes', '.grok'):
+              for sub in (".gemini/config", ".claude", ".codex", ".hermes", ".grok"):
                   (h / sub).mkdir(parents=True, exist_ok=True)
               for args in (
-                  ['install.py', '--check', '--home', str(h), '--json'],
-                  ['install.py', '--install', '--agents', 'auto', '--home', str(h), '--yes', '--json'],
-                  ['install.py', '--install', '--agents', 'auto', '--home', str(h), '--yes', '--json'],
-                  ['install.py', '--uninstall', '--agents', 'all', '--home', str(h), '--yes', '--json'],
+                  ["install.py", "--check", "--home", str(h), "--json"],
+                  ["install.py", "--install", "--agents", "auto", "--home", str(h), "--yes", "--json"],
+                  ["install.py", "--install", "--agents", "auto", "--home", str(h), "--yes", "--json"],
+                  ["doctor.py", "--home", str(h), "--json"],
+                  ["install.py", "--uninstall", "--agents", "all", "--home", str(h), "--yes", "--json"],
               ):
-                  r = subprocess.run([sys.executable, *args], check=True, capture_output=True, text=True)
-                  assert '\"ok\": true' in r.stdout.lower(), r.stdout
-          print('CLI E2E install/idempotent/uninstall PASS')
-          "
+                  r = subprocess.run(
+                      [sys.executable, *args],
+                      check=True,
+                      capture_output=True,
+                      text=True,
+                      encoding="utf-8",
+                  )
+                  payload = json.loads(r.stdout)
+                  assert payload.get("ok") is True, payload
+                  if args[0] == "doctor.py":
+                      for ag in ("antigravity", "claude", "codex", "hermes", "grok"):
+                          assert payload["agents"][ag]["fully_installed"] is True, (ag, payload["agents"][ag])
+          print("CLI E2E install/idempotent/doctor/uninstall PASS")
+          PY
 
       - name: 检查单文件离线 INSTALL-GUIDE.html（无外链 CDN）
+        shell: bash
         run: |
-          python -c "
+          python - <<'PY'
           from pathlib import Path
           import re, sys
-          html = Path('INSTALL-GUIDE.html').read_text(encoding='utf-8')
-          if re.search(r'<script[^>]+src=[\"\x27]https?://', html, re.I) or re.search(r'<link[^>]+href=[\"\x27]https?://', html, re.I):
-              print('ERROR: INSTALL-GUIDE.html contains external CDN asset')
+
+          html = Path("INSTALL-GUIDE.html").read_text(encoding="utf-8")
+          if re.search(r'<script[^>]+src=["\']https?://', html, re.I) or re.search(r'<link[^>]+href=["\']https?://', html, re.I):
+              print("ERROR: INSTALL-GUIDE.html contains external CDN asset")
               sys.exit(1)
-          print('INSTALL-GUIDE.html offline check PASS')
-          "
+          print("INSTALL-GUIDE.html offline check PASS")
+          PY

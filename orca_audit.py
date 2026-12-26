@@ -222,8 +222,14 @@ def print_human(rep: dict) -> None:
         print("[提示]", rep["error"])
         return
     print(f"=== Orca 会话与标题健康巡检 ({rep['checked_at']}) ===")
-    print(f"1. 自动改标题冲突检查：tabAutoGenerateTitle = {rep['tab_auto_generate_title']} "
-          f"({'正常：已关闭，不会和脚本打架' if rep['tab_auto_generate_title'] is False else '注意：已开启，建议在 Orca 设置中关闭防覆盖'})")
+    auto_val = rep["tab_auto_generate_title"]
+    if auto_val is False:
+        auto_note = "正常：已关闭，不会和脚本打架"
+    elif auto_val is True:
+        auto_note = "注意：已开启，建议在 Orca 设置中关闭防覆盖"
+    else:
+        auto_note = "未显式设置（默认为关闭或未初始化）"
+    print(f"1. 自动改标题冲突检查：tabAutoGenerateTitle = {auto_val} ({auto_note})")
     print(f"   标题同步错误日志：{len(rep['sync_log_recent_errors'])} 条")
 
     if rep["core_projects"]:

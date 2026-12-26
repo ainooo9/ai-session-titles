@@ -83,17 +83,20 @@ def resolve_config_path(config_path: str | Path | None = None) -> Path | None:
 def load_config(config_path: str | Path | None = None) -> dict[str, Any]:
     cfg = json.loads(json.dumps(DEFAULT_CONFIG))
     chosen = resolve_config_path(config_path)
+    config_error = None
     if chosen and chosen.is_file():
         try:
-            loaded = json.loads(chosen.read_text(encoding="utf-8"))
+            loaded = json.loads(chosen.read_text(encoding="utf-8-sig"))
             if isinstance(loaded, dict):
                 for key, val in loaded.items():
                     if key == "category_hints" and isinstance(val, dict):
                         cfg["category_hints"] = val
                     elif val is not None:
                         cfg[key] = val
-        except Exception:
-            pass
+            else:
+                config_error = f"配置文件顶层必须为 JSON 对象：{chosen}"
+        except Exception as exc:
+            config_error = f"配置文件 JSON 语法错误（{chosen}）：{exc}"
     if not isinstance(cfg.get("categories"), list) or not cfg["categories"]:
         cfg["categories"] = list(DEFAULT_CONFIG["categories"])
     cfg["categories"] = [str(c).strip() for c in cfg["categories"] if str(c).strip()]
@@ -106,7 +109,8 @@ def load_config(config_path: str | Path | None = None) -> dict[str, Any]:
         cfg["max_review_round"] = max(1, int(cfg.get("max_review_round", 10)))
     except (TypeError, ValueError):
         cfg["max_review_round"] = 10
-    cfg["_config_source"] = str(chosen) if chosen else "builtin-defaults"
+    cfg["_config_source"] = "builtin-defaults (fallback)" if config_error else (str(chosen) if chosen else "builtin-defaults")
+    cfg["_config_error"] = config_error
     return cfg
 
 
@@ -344,6 +348,7 @@ def render_rule_block(
     cfg: dict[str, Any] | None = None,
     install_dir: str | Path | None = None,
     python_cmd: str = "python",
+    agent: str = "generic",
 ) -> str:
     """Render the standardized agent rule markdown block from config.json."""
     c = cfg or load_config()
@@ -355,6 +360,7 @@ def render_rule_block(
     tz_text = tz_label(c)
     root_dir = Path(install_dir).resolve() if install_dir else PACKAGE_DIR
     orca_script = (root_dir / "orca_title.py").as_posix()
+    fallback_cat = "日常" if "日常" in cats else cats[-1]
 
     cat_lines = []
     for cat in cats:
@@ -366,6 +372,31 @@ def render_rule_block(
     cat_block = "\n".join(cat_lines)
     abbr_clause = f"常见英文缩写如 {abbrs} 原样保留，" if abbrs else ""
 
+    exec_lines: list[str] = []
+    if agent == "antigravity":
+        exec_lines.append(
+            "  - 仅当前会话主 Agent 调用本机 `ConversationService/UpdateConversation`（只改 `annotations.title`，不用正文标题代替改名）；Windows PowerShell 5.1 禁止用 `Invoke-RestMethod` 发送中文 JSON，统一用 Python/Node UTF-8 发送并回读确认无乱码。"
+        )
+        exec_lines.append(
+            f"  - **Orca 标签同步**：本机 `PreInvocation` 钩子会自动滚动旧日期并同步 Orca；新命名后也可直接执行 `{python_cmd} \"{orca_script}\" --title \"刚写入的完整标题\"` 立即同步（不在 Orca 内会自动跳过）。"
+        )
+    elif agent == "codex":
+        exec_lines.append(
+            f"  - **Orca 标签同步**：更新会话标题后，执行 `{python_cmd} \"{orca_script}\" --from-codex`（或 `--title \"刚写入的完整标题\"`）同步到当前 Orca 标签（不在 Orca 内会自动跳过）。"
+        )
+    elif agent == "claude":
+        exec_lines.append(
+            "  - **自动钩子同步**：Claude Code 已接入 `SessionStart / Stop` 钩子，自动读取会话最新自定义标题同步至当前 Orca 标签（不在 Orca 内会自动跳过）。"
+        )
+    elif agent == "hermes":
+        exec_lines.append(
+            "  - **插件自动管理**：Hermes 已接入 `date-topic-title` 插件，按每轮注入的 `ticket` 调用 `set_date_topic_title` 工具，自动加日期、保护手动标题并同步至 Orca。"
+        )
+    else:
+        exec_lines.append(
+            f"  - **Orca 标签同步**：更新会话标题后，可调用 `{python_cmd} \"{orca_script}\" --title \"刚写入的完整标题\"` 保持 Orca 标签同名（不在 Orca 内会自动跳过）。"
+        )
+
     lines = [
         START_MARKER,
         "# 会话日期与分类标题（统一规范）",
@@ -374,13 +405,12 @@ def render_rule_block(
         f"- **{len(cats)} 个固定短分类**（只从以下任选其一，不另造新前缀；可在 `config.json` 中自定义）：",
         cat_block,
         "- **命名与复核时机**：",
-        "  - **新会话第 1 轮**：收到用户第一条具体任务消息后即命名（主动替换默认英文标题或仅问候时的暂名如 `日常｜新话题待展开`；第 2 轮仅在具体任务替换问候暂名时修改）。",
+        f"  - **新会话第 1 轮**：收到用户第一条具体任务消息后即命名（主动替换默认英文标题或仅问候时的暂名如 `{fallback_cat}{sep}新话题待展开`；第 2 轮仅在具体任务替换问候暂名时修改）。",
         f"  - **第 3 轮**重新归纳主线；**第 4–{max_round} 轮**结合最新对话复核，准确则沿用；**第 {max_round} 轮后**停止修改主题。仅统计真实用户消息，工具、系统通知、内部子代理、重试与上下文压缩不计轮数。避免私人信息及尚未取得的结果。",
         f"  - **继续使用旧日期会话**：若标题以早于今天的 `YYYY-MM-DD` 开头，只把日期改成当天 `{tz_text}`，原主题一字不改（第 {max_round} 轮后仍执行，本机钩子也会自动处理）。",
         "  - **旧无日期 / 用户手动标题**：日常复核保持不动，绝不批量重命名未打开的历史聊天；用户当轮明确要求改名时按本规范执行。",
-        "- **跨平台执行与防乱码**：",
-        "  - 在 Antigravity 中调用本机 `ConversationService/UpdateConversation`（只改 `annotations.title`，不用正文标题代替改名）；Windows PowerShell 5.1 禁止用 `Invoke-RestMethod` 发送中文 JSON，统一用 Python/Node UTF-8 发送并回读确认无乱码。",
-        f"  - **Orca 标签同步**：若运行在 Orca 中，可调用 `{python_cmd} \"{orca_script}\" --title \"刚写入的完整标题\"` 保持标签同名（不在 Orca 内会自动跳过）。",
+        "- **执行与同步方式**：",
+        *exec_lines,
         END_MARKER,
     ]
     return "\n".join(lines)
